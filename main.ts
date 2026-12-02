@@ -66,9 +66,19 @@ function total(c: Candidate): number {
   return c.scores.reduce((sum, s, i) => sum + s * WEIGHTS[i], 0);
 }
 
-const ranked = [...CANDIDATES].sort(
-  (a, b) => total(b) - total(a) || a.text.length - b.text.length,
-);
+// Ties on the weighted total break in the judge's own priority order:
+// compare per-criterion scores from criterion 1 (the gate) downward, so a
+// line that scores higher on the gate criterion wins the tie even if its
+// later-criterion scores are weaker; only then prefer the shorter text,
+// since the bounty tie-break favours fewer bytes.
+const ranked = [...CANDIDATES].sort((a, b) => {
+  const byTotal = total(b) - total(a);
+  if (byTotal !== 0) return byTotal;
+  for (let i = 0; i < WEIGHTS.length; i++) {
+    if (a.scores[i] !== b.scores[i]) return b.scores[i] - a.scores[i];
+  }
+  return a.text.length - b.text.length;
+});
 
 for (const c of ranked) {
   console.log(`${total(c)}/30  (${c.text.length} chars)  ${c.text}`);
